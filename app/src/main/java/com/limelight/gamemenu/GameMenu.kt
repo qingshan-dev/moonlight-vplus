@@ -3310,21 +3310,25 @@ class GameMenu(
             inlineControl = InlineControl.Segmented(buildTouchModeSegments(compactLabels = true))
         ))
 
+        val togglePanZoom = Runnable {
+            val enabled = !game.getisTouchOverrideEnabled()
+            game.setisTouchOverrideEnabled(enabled)
+            Toast.makeText(game,
+                if (enabled) getString(R.string.toast_pan_zoom_enabled) else getString(R.string.toast_pan_zoom_disabled),
+                Toast.LENGTH_SHORT).show()
+        }
         normalOptions.add(MenuOption(
             label = getString(R.string.game_menu_enable_pan_zoom).trim(),
             isWithGameFocus = false,
-            runnable = Runnable {
-                Toast.makeText(game,
-                    if (game.getisTouchOverrideEnabled()) getString(R.string.toast_pan_zoom_disabled) else getString(R.string.toast_pan_zoom_enabled),
-                    Toast.LENGTH_SHORT).show()
-                game.setisTouchOverrideEnabled(!game.getisTouchOverrideEnabled())
-            },
+            runnable = togglePanZoom,
             iconKey = "game_menu_pan_zoom",
             isShowIcon = true,
             isKeepDialog = true,
-            inlineControl = InlineControl.Toggle(game.getisTouchOverrideEnabled())
+            inlineControl = InlineControl.Toggle(
+                checked = game.getisTouchOverrideEnabled(),
+                toggleAction = togglePanZoom
+            )
         ))
-
         // 王冠功能
         val crownEnabled = game.isCrownFeatureEnabled
         normalOptions.add(MenuOption(

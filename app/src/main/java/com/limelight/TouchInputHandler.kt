@@ -133,6 +133,10 @@ class TouchInputHandler(private val game: Game) {
     }
     private var multiFingerDownTime = 0L
 
+    // 双指缩放/平移会话：第二根手指落下时接管，直到所有手指抬起。
+    // 单指仍然走正常的触摸/鼠标路径，因此「触摸」和「缩放平移」可以同时使用。
+    private var pinchGestureActive = false
+
     // 双指右键检测
     private var twoFingerDownTime = 0L
     private var firstFingerUpTime = 0L
@@ -178,6 +182,26 @@ class TouchInputHandler(private val game: Game) {
     @RequiresApi(Build.VERSION_CODES.O)
     fun handleMotionEvent(view: View?, event: MotionEvent): Boolean {
         if (!game.grabbedInput) return false
+
+        // 双指缩放/平移必须在所有其他路由之前处理。增强触摸、DS5 触摸板、触控笔
+        // 等分支都会在单指 DOWN 之后接管后续事件，第二根手指的 POINTER_DOWN
+        // 到不了手势层，于是开关看着是开的却没有任何反应。
+        if (game.getisTouchOverrideEnabled() && (event.pointerCount >= 2 || pinchGestureActive)) {
+            if (!pinchGestureActive) {
+                pinchGestureActive = true
+                enhancedTouchRouteOwner.finish()
+                nativeTouchPointerMap.clear()
+                for (ctx in touchContextMap) ctx?.cancelTouch()
+            }
+
+            game.panZoomHandler.handleTouchEvent(event)
+            if (event.actionMasked == MotionEvent.ACTION_UP ||
+                event.actionMasked == MotionEvent.ACTION_CANCEL
+            ) {
+                pinchGestureActive = false
+            }
+            return true
+        }
 
         val eventSource = event.source
         val hasStylusTool = eventHasStylusTool(event)
@@ -522,18 +546,6 @@ class TouchInputHandler(private val game: Game) {
             } else {
                 // This case is for fingers
                 updateScreenDs5TouchpadGestureRoute(view, event)
-                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                    enhancedTouchRouteOwner.finish()
-                    nativeTouchPointerMap.clear()
-                } else if (enhancedTouchRouteOwner.ownsContinuation()) {
-                    trySendTouchEvent(view, event)
-                    if (event.actionMasked == MotionEvent.ACTION_UP ||
-                        event.actionMasked == MotionEvent.ACTION_CANCEL
-                    ) {
-                        enhancedTouchRouteOwner.finish()
-                    }
-                    return true
-                }
 
                 when (ds5Route) {
                     Ds5Route.PAD -> {
@@ -558,8 +570,22 @@ class TouchInputHandler(private val game: Game) {
                     Ds5Route.NONE -> {}
                 }
 
+                // 双指的情况已在 handleMotionEvent 开头拦截，这里只会是单指：
+                // 喂给手势识别器，保证第二根手指落下时手势状态是连续的。
                 if (game.getisTouchOverrideEnabled()) {
                     game.panZoomHandler.handleTouchEvent(event)
+                }
+
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    enhancedTouchRouteOwner.finish()
+                    nativeTouchPointerMap.clear()
+                } else if (enhancedTouchRouteOwner.ownsContinuation()) {
+                    trySendTouchEvent(view, event)
+                    if (event.actionMasked == MotionEvent.ACTION_UP ||
+                        event.actionMasked == MotionEvent.ACTION_CANCEL
+                    ) {
+                        enhancedTouchRouteOwner.finish()
+                    }
                     return true
                 }
 
@@ -854,7 +880,7 @@ class TouchInputHandler(private val game: Game) {
         val isStylus = pointerZeroIsStylus(event.pointerCount) { event.getToolType(it) }
         // Pan/zoom must not delay a fallback pen stroke after a local transform.
         if (isStylus && event.pointerCount == 1 && event.actionIndex == 0 &&
-            !game.getisTouchOverrideEnabled()) {
+            !pinchGestureActive) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_HOVER_ENTER,
                 MotionEvent.ACTION_HOVER_EXIT, MotionEvent.ACTION_HOVER_MOVE -> {
