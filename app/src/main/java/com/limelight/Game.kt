@@ -394,6 +394,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     fun setisTouchOverrideEnabled(isTouchOverrideEnabled: Boolean) {
         this.isTouchOverrideEnabled = isTouchOverrideEnabled
+        PreferenceManager.getDefaultSharedPreferences(this)
+            .edit()
+            .putBoolean(PreferenceConfiguration.PAN_ZOOM_ENABLED_PREF_STRING, isTouchOverrideEnabled)
+            .apply()
     }
 
     // 仅鼠标移动模式：禁用所有屏幕触摸产生的鼠标点击事件，只保留鼠标移动
@@ -509,6 +513,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         screenDs5Touchpad.attachIfEnabled(streamView.parent as FrameLayout)
         val cursorOverlayView = findViewById<CursorView>(R.id.cursorOverlay)
         panZoomHandler = PanZoomHandler(this, this, streamView, cursorOverlayView, prefConfig)
+        // 平移与缩放开关跨会话保留
+        isTouchOverrideEnabled = PreferenceManager
+            .getDefaultSharedPreferences(this)
+            .getBoolean(PreferenceConfiguration.PAN_ZOOM_ENABLED_PREF_STRING, false)
         remoteImeController = RemoteImeController(this, streamView, panZoomHandler,
             autoShowEnabled = prefConfig.remoteImeAutoShow)
 

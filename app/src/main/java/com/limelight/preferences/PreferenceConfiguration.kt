@@ -843,6 +843,9 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
 
         private const val REVERSE_RESOLUTION_PREF_STRING = "checkbox_reverse_resolution"
         private const val USE_EXTERNAL_DISPLAY_PREF_STRING = "use_external_display"
+
+        /** 平移与缩放开关，跨会话保留。 */
+        const val PAN_ZOOM_ENABLED_PREF_STRING = "checkbox_pan_zoom_enabled"
         private const val ROTABLE_SCREEN_PREF_STRING = "checkbox_rotable_screen"
 
         // 画面位置常量
@@ -1406,7 +1409,8 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             ENABLE_METERED_BITRATE_PREF_STRING,
             METERED_BITRATE_PREF_STRING,
             UNLOCK_FPS_STRING,
-            SHOW_LOW_RESOLUTION_PRESETS_PREF_STRING
+            SHOW_LOW_RESOLUTION_PRESETS_PREF_STRING,
+            PAN_ZOOM_ENABLED_PREF_STRING
         )
 
         fun resetStreamingSettings(context: Context) {

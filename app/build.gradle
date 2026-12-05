@@ -217,6 +217,17 @@ android {
     def hasSigningConfig = keystorePath != null && keystorePassword != null && envKeyAlias != null && envKeyPassword != null && new File(keystorePath).exists()
 
     signingConfigs {
+        // 固定 debug 签名。GitHub Actions 的每个 runner 都会自己生成一份
+        // ~/.android/debug.keystore，所以每次 CI 构建出来的 APK 签名都不一样，
+        // 装到手机上会报签名冲突、覆盖安装失败（表现为“装了但没变化”）。
+        // 用仓库里固定的调试密钥，所有构建签名一致，可以正常覆盖安装。
+        debug {
+            storeFile rootProject.file('.github/debug.p12')
+            storeType 'PKCS12'
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
         if (hasSigningConfig) {
             release {
                 storeFile file(keystorePath)

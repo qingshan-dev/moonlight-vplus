@@ -138,7 +138,16 @@ class PanZoomHandler(
         constrainToBounds()
     }
 
+    private var lastFocusX: Float? = null
+    private var lastFocusY: Float? = null
+
     private inner class ScaleListener : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+            lastFocusX = detector.focusX
+            lastFocusY = detector.focusY
+            return true
+        }
+
         override fun onScale(detector: ScaleGestureDetector): Boolean {
             val previousX = childX
             val previousY = childY
@@ -149,6 +158,17 @@ class PanZoomHandler(
             // Calculate pivot point
             val focusX = detector.focusX
             val focusY = detector.focusY
+
+            // 双指整体移动（焦点位移）就是平移。这里自己算，不依赖 GestureDetector，
+            // 因为多指时 onScroll 的触发时机不可靠，单指又已经还给触摸了。
+            val previousFocusX = lastFocusX
+            val previousFocusY = lastFocusY
+            if (previousFocusX != null && previousFocusY != null) {
+                childX += focusX - previousFocusX
+                childY += focusY - previousFocusY
+            }
+            lastFocusX = focusX
+            lastFocusY = focusY
 
             val dPivotX = (childX - focusX) / scaleFactor * newScaleFactor
             val dPivotY = (childY + imeOffsetY - focusY) / scaleFactor * newScaleFactor
@@ -167,6 +187,8 @@ class PanZoomHandler(
         }
 
         override fun onScaleEnd(detector: ScaleGestureDetector) {
+            lastFocusX = null
+            lastFocusY = null
             game.updatePipAutoEnter()
         }
     }
@@ -178,20 +200,8 @@ class PanZoomHandler(
             distanceX: Float,
             distanceY: Float
         ): Boolean {
-            val previousX = childX
-            val previousY = childY
-            // View coordinates include the temporary IME offset. Gesture state
-            // must remain in the persistent base transform or the IME offset is
-            // folded into childY and applied twice on the next transform.
-            childX -= distanceX
-            childY -= distanceY
-
-            constrainToBounds()
-            if (childX != previousX || childY != previousY) {
-                userTransformActive = true
-                onUserTransform?.invoke()
-            }
-            return true
+            // 平移已改由 onScale 的焦点位移处理；这里不再消费，避免重复位移。
+            return false
         }
     }
 
