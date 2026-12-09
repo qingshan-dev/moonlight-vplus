@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Phosphor Icons (MIT) regular/power, centered in the adaptive icon safe zone -->
+    <group
+        android:scaleX="0.25"
+        android:scaleY="0.25"
+        android:translateX="22"
+        android:translateY="22">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M120,48V128a8,8,0,0,0,16,0V48a8,8,0,0,0-16,0Zm81.81,39.93a8,8,0,0,0-10.87,2.9,88,88,0,1,1-125.88,0,8,8,0,0,0-13.78-8.13,104,104,0,1,0,153.44,0A8,8,0,0,0,201.81,87.93Z" />
+    </group>
+</vector>
