@@ -28,6 +28,17 @@
     <string name="pcview_menu_pair_pc">Pair with PC</string>
     <string name="pcview_menu_unpair_pc">Unpair</string>
     <string name="pcview_menu_send_wol">Send Wake-On-LAN request</string>
+    <string name="pcview_menu_power_shortcut">Home screen power shortcut</string>
+    <string name="pcview_menu_power_shortcut_summary">Pin wake or sleep for this PC</string>
+    <string name="power_shortcut_wake_action">Wake</string>
+    <string name="power_shortcut_sleep_action">Sleep</string>
+    <string name="power_shortcut_wake_summary">Send a Wake-On-LAN packet straight from the home screen</string>
+    <string name="power_shortcut_sleep_summary">Put %1$s to sleep straight from the home screen</string>
+    <string name="power_shortcut_long_label">%1$s · %2$s</string>
+    <string name="power_shortcut_running_title">Power action</string>
+    <string name="power_shortcut_requested">Shortcut requested</string>
+    <string name="power_shortcut_unsupported">This launcher does not support adding shortcuts</string>
+    <string name="power_shortcut_unavailable">No power shortcut is available for this PC</string>
     <string name="pcview_menu_delete_pc">Delete PC</string>
     <string name="pcview_menu_test_network">Test Network Connection</string>
     <string name="pcview_menu_details">View Details</string>

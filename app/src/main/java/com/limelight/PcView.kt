@@ -257,6 +257,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         private const val AUTO_UNLOCK_ID = 21
         private const val CONNECTION_ROUTES_ID = 22
         private const val RETRY_DIRECT_PROBE_ID = 23
+        private const val POWER_SHORTCUT_ID = 24
+        private const val PIN_WAKE_SHORTCUT_ID = 25
+        private const val PIN_SLEEP_SHORTCUT_ID = 26
 
     }
 
@@ -2831,7 +2834,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             actions = buildHostPrimaryActions(details),
             onAction = { handleHostAction(it.id, details) },
             onDismiss = { selectedAction ->
-                if (selectedAction?.id != MORE_ACTIONS_ID && selectedAction?.id != CONNECTION_ROUTES_ID) {
+                if (selectedAction?.id != MORE_ACTIONS_ID &&
+                    selectedAction?.id != CONNECTION_ROUTES_ID &&
+                    selectedAction?.id != POWER_SHORTCUT_ID
+                ) {
                     startComputerUpdates()
                 }
             }
@@ -2844,33 +2850,54 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             titleRes: Int,
             destructive: Boolean = false,
             sectionStart: Boolean = false,
-            opensSubmenu: Boolean = false
+            opensSubmenu: Boolean = false,
+            iconRes: Int? = null
         ) {
             add(AppActionSheet.Action(
                 id = id,
                 title = getString(titleRes),
                 destructive = destructive,
                 sectionStart = sectionStart,
-                opensSubmenu = opensSubmenu
+                opensSubmenu = opensSubmenu,
+                iconRes = iconRes
             ))
         }
 
         val directOnline = pcGridAdapter.hasVerifiedDirectHost(details)
         val paired = directOnline || details.pairState == PairState.PAIRED
-        if (!directOnline && (details.state == ComputerDetails.State.OFFLINE || details.state == ComputerDetails.State.UNKNOWN)) {
-            add(WOL_ID, R.string.pcview_menu_send_wol)
+        val offlineLike = !directOnline &&
+            (details.state == ComputerDetails.State.OFFLINE || details.state == ComputerDetails.State.UNKNOWN)
+
+        // 电源动作置顶：长按主机卡片，第一眼就能一键唤醒或睡眠
+        val canSleep = !offlineLike && paired && details.state == ComputerDetails.State.ONLINE
+        if (offlineLike) {
+            add(WOL_ID, R.string.pcview_menu_send_wol, iconRes = R.drawable.ic_btn_wake)
+        } else if (canSleep) {
+            this.add(AppActionSheet.Action(
+                id = SLEEP_ID,
+                title = getString(R.string.send_sleep_command),
+                iconRes = R.drawable.ic_btn_sleep
+            ))
+        }
+        var sectionPending = offlineLike || canSleep
+        fun addSection(id: Int, titleRes: Int) {
+            add(id, titleRes, sectionStart = sectionPending)
+            sectionPending = false
+        }
+
+        if (offlineLike) {
             if (paired && details.preferredRoute != null) {
-                add(FULL_APP_LIST_ID, R.string.pcview_menu_app_list)
+                addSection(FULL_APP_LIST_ID, R.string.pcview_menu_app_list)
             }
         } else if (!paired) {
-            add(PAIR_ID, R.string.pcview_menu_pair_pc)
+            addSection(PAIR_ID, R.string.pcview_menu_pair_pc)
         } else {
             if (details.runningGameId != 0) {
-                add(RESUME_ID, R.string.applist_menu_resume)
+                addSection(RESUME_ID, R.string.applist_menu_resume)
             }
-            add(FULL_APP_LIST_ID, R.string.pcview_menu_app_list)
+            addSection(FULL_APP_LIST_ID, R.string.pcview_menu_app_list)
             if (details.vddCapabilityVersion != 0) {
-                add(SECONDARY_SCREEN_ID, R.string.pcview_menu_secondary_screen)
+                addSection(SECONDARY_SCREEN_ID, R.string.pcview_menu_secondary_screen)
             }
             if (!details.nvidiaServer &&
                 HostUnlockUi.availability(this@PcView) != HostUnlockUi.Availability.UNSUPPORTED
@@ -2880,8 +2907,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     title = getString(R.string.pcview_menu_auto_unlock),
                     description = getString(R.string.pcview_menu_auto_unlock_summary),
                     toggle = true,
-                    checked = HostUnlockCredentialStore.has(this@PcView, details.uuid)
+                    checked = HostUnlockCredentialStore.has(this@PcView, details.uuid),
+                    sectionStart = sectionPending
                 ))
+                sectionPending = false
             }
         }
 
@@ -2931,6 +2960,15 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             R.string.pcview_menu_more_actions,
             opensSubmenu = true
         )
+        if (details.macAddress != null || paired) {
+            this.add(AppActionSheet.Action(
+                id = POWER_SHORTCUT_ID,
+                title = getString(R.string.pcview_menu_power_shortcut),
+                description = getString(R.string.pcview_menu_power_shortcut_summary),
+                sectionStart = true,
+                opensSubmenu = true
+            ))
+        }
         if (paired && details.runningGameId != 0 && !directOnline) {
             add(QUIT_ID, R.string.applist_menu_quit, destructive = true, sectionStart = true)
         }
@@ -2963,9 +3001,6 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             add(OPEN_WEBUI_ID, R.string.pcview_menu_open_webui)
         }
         add(VIEW_DETAILS_ID, R.string.pcview_menu_details, sectionStart = true)
-        if (details.pairState == PairState.PAIRED && details.state == ComputerDetails.State.ONLINE) {
-            add(SLEEP_ID, R.string.send_sleep_command)
-        }
         add(
             DISABLE_IPV6_ID,
             if (details.ipv6Disabled) R.string.pcview_menu_enable_ipv6
@@ -3059,8 +3094,76 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 toggleAutoUnlock(details)
                 true
             }
+            POWER_SHORTCUT_ID -> {
+                showHostPowerShortcutSheet(details)
+                true
+            }
+            PIN_WAKE_SHORTCUT_ID -> {
+                pinHostPowerShortcut(details, HostPowerShortcut.ACTION_WAKE)
+                true
+            }
+            PIN_SLEEP_SHORTCUT_ID -> {
+                pinHostPowerShortcut(details, HostPowerShortcut.ACTION_SLEEP)
+                true
+            }
             else -> false
         }
+    }
+
+    /** 「创建桌面快捷方式」子菜单：为当前主机固定一个唤醒或睡眠图标。 */
+    private fun showHostPowerShortcutSheet(details: ComputerDetails) {
+        stopComputerUpdates()
+
+        val hostName = details.name.orEmpty()
+        val paired = details.pairState == PairState.PAIRED || pcGridAdapter.hasVerifiedDirectHost(details)
+        val actions = buildList {
+            if (!details.macAddress.isNullOrEmpty()) {
+                add(AppActionSheet.Action(
+                    id = PIN_WAKE_SHORTCUT_ID,
+                    title = getString(R.string.power_shortcut_wake_action),
+                    description = getString(R.string.power_shortcut_wake_summary),
+                    iconRes = R.drawable.ic_btn_wake
+                ))
+            }
+            if (paired) {
+                add(AppActionSheet.Action(
+                    id = PIN_SLEEP_SHORTCUT_ID,
+                    title = getString(R.string.power_shortcut_sleep_action),
+                    description = getString(R.string.power_shortcut_sleep_summary, hostName),
+                    iconRes = R.drawable.ic_btn_sleep
+                ))
+            }
+        }
+
+        if (actions.isEmpty()) {
+            showToast(getString(R.string.power_shortcut_unavailable))
+            startComputerUpdates()
+            return
+        }
+
+        AppActionSheet.show(
+            context = this,
+            title = hostName,
+            subtitle = getString(R.string.pcview_menu_power_shortcut),
+            actions = actions,
+            onAction = { handleHostAction(it.id, details) },
+            onDismiss = { startComputerUpdates() }
+        )
+    }
+
+    private fun pinHostPowerShortcut(details: ComputerDetails, powerAction: String) {
+        val pinned = try {
+            shortcutHelper.createPinnedPowerShortcut(details, powerAction)
+        } catch (e: RuntimeException) {
+            LimeLog.warning("Unable to pin host power shortcut: ${e.message}")
+            false
+        }
+        showToast(
+            getString(
+                if (pinned) R.string.power_shortcut_requested
+                else R.string.power_shortcut_unsupported
+            )
+        )
     }
 
     private fun toggleAutoUnlock(details: ComputerDetails) {

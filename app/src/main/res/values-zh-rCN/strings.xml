@@ -20,6 +20,17 @@
     <string name="pcview_menu_pair_pc"> 和电脑配对 </string>
     <string name="pcview_menu_unpair_pc"> 取消配对 </string>
     <string name="pcview_menu_send_wol"> 发送 Wake-On-LAN 请求 </string>
+    <string name="pcview_menu_power_shortcut">创建桌面快捷方式</string>
+    <string name="pcview_menu_power_shortcut_summary">把这台电脑的唤醒或睡眠放到桌面</string>
+    <string name="power_shortcut_wake_action">唤醒</string>
+    <string name="power_shortcut_sleep_action">睡眠</string>
+    <string name="power_shortcut_wake_summary">在桌面点一下就能发出唤醒数据包</string>
+    <string name="power_shortcut_sleep_summary">在桌面点一下就让 %1$s 进入睡眠</string>
+    <string name="power_shortcut_long_label">%1$s · %2$s</string>
+    <string name="power_shortcut_running_title">电源操作</string>
+    <string name="power_shortcut_requested">已请求创建桌面快捷方式</string>
+    <string name="power_shortcut_unsupported">当前桌面不支持创建快捷方式</string>
+    <string name="power_shortcut_unavailable">这台电脑暂时没有可用的电源快捷方式</string>
     <string name="pcview_menu_delete_pc"> 删除电脑 </string>
     <string name="pcview_menu_details"> 查看详情 </string>
     <string name="pcview_menu_secondary_screen"> 作为副屏串流（基地适用） </string>

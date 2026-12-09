@@ -262,6 +262,16 @@
             <meta-data android:name="WindowManagerPreference:FreeformWindowSize" android:value="system-default" />
             <meta-data android:name="WindowManagerPreference:FreeformWindowOrientation" android:value="landscape" />
         </activity>
+        <!-- 桌面电源快捷方式（唤醒 / 睡眠）的执行入口，不保留任务栈 -->
+        <activity
+            android:name=".PowerShortcutTrampoline"
+            android:noHistory="true"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:resizeableActivity="false"
+            android:enableOnBackInvokedCallback="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection" />
         <activity
             android:name=".AppView"
             android:resizeableActivity="true"

@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Looper
 import android.graphics.drawable.Icon
 import android.util.Log
+import com.limelight.HostPowerShortcut
 import com.limelight.PcView
 import com.limelight.R
 import com.limelight.nvstream.http.ComputerDetails
@@ -120,6 +121,14 @@ class ShortcutHelper(private val context: Activity) {
             if (existingSinfo != null) {
                 sm!!.updateShortcuts(Collections.singletonList(sinfo))
                 sm.enableShortcuts(Collections.singletonList(computer.uuid!!))
+                // 重新配对/回到在线后，之前因解绑被禁用的电源快捷方式也该恢复
+                val powerIds = listOf(
+                    HostPowerShortcut.shortcutId(computer, HostPowerShortcut.ACTION_WAKE),
+                    HostPowerShortcut.shortcutId(computer, HostPowerShortcut.ACTION_SLEEP)
+                ).filter { getInfoForId(it) != null }
+                if (powerIds.isNotEmpty()) {
+                    sm.enableShortcuts(powerIds)
+                }
             }
 
             if (!isExistingDynamicShortcut(computer.uuid!!)) {
@@ -167,6 +176,35 @@ class ShortcutHelper(private val context: Activity) {
             return sm.requestPinShortcut(sInfo, null)
         }
         return false
+    }
+
+    /**
+     * 为某台主机的主电源动作（唤醒 / 睡眠）请求一个桌面图标。
+     * 快捷方式 id 以主机 uuid 开头，删机/解绑时会被 [disableComputerShortcut] 一并禁用。
+     */
+    @TargetApi(Build.VERSION_CODES.O)
+    fun createPinnedPowerShortcut(computer: ComputerDetails, powerAction: String): Boolean {
+        val shortcutManager = sm ?: return false
+        if (computer.uuid.isNullOrEmpty() || !shortcutManager.isRequestPinShortcutSupported) {
+            return false
+        }
+
+        val hostName = computer.name.orEmpty()
+        val isWake = powerAction == HostPowerShortcut.ACTION_WAKE
+        val actionLabel = context.getString(
+            if (isWake) R.string.power_shortcut_wake_action else R.string.power_shortcut_sleep_action
+        )
+        val iconRes = if (isWake) R.mipmap.ic_scut_wake else R.mipmap.ic_scut_sleep
+
+        val sInfo = ShortcutInfo.Builder(context, HostPowerShortcut.shortcutId(computer, powerAction))
+            .setActivity(launcherComponent)
+            .setIntent(HostPowerShortcut.createIntent(context, computer, powerAction))
+            .setShortLabel(actionLabel)
+            .setLongLabel(context.getString(R.string.power_shortcut_long_label, actionLabel, hostName))
+            .setIcon(Icon.createWithResource(context, iconRes))
+            .build()
+
+        return shortcutManager.requestPinShortcut(sInfo, null)
     }
 
     fun disableComputerShortcut(computer: ComputerDetails, reason: CharSequence) {
